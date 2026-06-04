@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>飞飞的日程</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    input, button, select, textarea { font-family: inherit; }
+
+    body {
+      font-family: "Kaiti SC", "KaiTi", "STKaiti", serif;
+      background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 50%, #fce4ec 100%);
+      background-attachment: fixed;
+      display: flex;
+      justify-content: center;
+      padding: 24px 12px 60px;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    .container {
+      background: rgba(255, 255, 255, 0.92);
+      width: 520px;
+      border-radius: 16px;
+      box-shadow: 0 2px 20px rgba(232, 145, 158, 0.15);
+      padding: 20px 28px;
+      position: relative;
+    }
+
+    h1 {
+      font-size: 20px;
+      color: #d47080;
+      margin: 0;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .cat-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #f0d0d6;
+      box-shadow: 0 1px 4px rgba(232, 145, 158, 0.2);
+      flex-shrink: 0;
+    }
+
+    /* ===== 日历（紧凑版） ===== */
+    .calendar { margin-bottom: 14px; }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .cal-nav {
+      background: none;
+      border: none;
+      font-size: 15px;
+      color: #e8919e;
+      cursor: pointer;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .cal-nav:hover { background: #fde8ec; }
+
+    .cal-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #c96d7a;
+      cursor: pointer;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .cal-title:hover { background: #fde8ec; }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 12px;
+      color: #dba0a8;
+      margin-bottom: 2px;
+      padding: 2px 0;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 1px;
+    }
+
+    .cal-cell {
+      padding: 5px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #a08088;
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s;
+    }
+    .cal-cell:hover { background: #fde8ec; }
+    .cal-cell.other-month { color: #e8d0d4; cursor: default; }
+    .cal-cell.today {
+      font-weight: 700;
+      color: #e8919e;
+      box-shadow: inset 0 0 0 1.5px #e8919e;
+    }
+    .cal-cell.selected {
+      background: #e8919e;
+      color: #fff;
+      font-weight: 600;
+      box-shadow: none;
+    }
+    .cal-cell.drag-target {
+      background: #fde0e6;
+      outline: 2px dashed #e8919e;
+      outline-offset: -2px;
+    }
+    .cal-cell.today.selected {
+      background: #e8919e;
+      color: #fff;
+      box-shadow: none;
+    }
+
+    /* 日期上的小圆点，表示有任务到期 */
+    .cal-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #e8919e;
+      margin-top: 1px;
+    }
+    .cal-cell.today .cal-dot { /* 默认跟随 today 色 */ }
+    .cal-cell.selected .cal-dot { background: #fff; }
+
+    /* ===== 筛选 ===== */
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .filter-tab {
+      padding: 5px 10px;
+      border: 1px solid #f0d0d6;
+      background: #fff;
+      border-radius: 6px;
+      font-size: 14px;
+      color: #a08088;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .filter-tab:hover { border-color: #e8919e; color: #e8919e; }
+    .filter-tab.active {
+      background: #e8919e;
+      color: #fff;
+      border-color: #e8919e;
+    }
+
+    /* ===== 输入区域 ===== */
+    .input-area {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    #taskInput {
+      flex: 1;
+      padding: 8px 12px;
+      border: 2px solid #f0d0d6;
+      border-radius: 8px;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #taskInput:focus { border-color: #e8919e; }
+
+    #addBtn {
+      padding: 8px 18px;
+      background: #e8919e;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #addBtn:hover { background: #d47080; }
+
+    /* ===== 工具栏 ===== */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    #taskCount { font-size: 14px; color: #c0a0a8; }
+
+    #clearBtn {
+      background: none;
+      border: none;
+      color: #e8919e;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    #clearBtn:hover { background: #fde8ec; }
+    #clearBtn.hidden { visibility: hidden; }
+
+    /* ===== 任务列表 ===== */
+    #taskList { list-style: none; }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid #fde8ec;
+      cursor: grab;
+      transition: background 0.15s;
+    }
+    .task-item:active { cursor: grabbing; }
+    .task-item.dragging { opacity: 0.4; }
+    .task-item.drag-over { border-top: 2px solid #e8919e; }
+    .task-item:last-child { border-bottom: none; }
+    .task-item.completed { opacity: 0.6; }
+
+    /* 拖拽手柄 */
+    .drag-handle {
+      color: #e0c8ce;
+      font-size: 16px;
+      margin-right: 8px;
+      cursor: grab;
+      user-select: none;
+      letter-spacing: 2px;
+    }
+
+    .task-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      margin-right: 10px;
+      accent-color: #e8919e;
+      flex-shrink: 0;
+    }
+
+    .task-body { flex: 1; min-width: 0; }
+
+    .task-text {
+      font-size: 16px;
+      color: #5a4048;
+      word-break: break-word;
+    }
+
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: #cba0a8;
+    }
+
+    /* 截止日期标签 */
+    .due-tag {
+      font-size: 13px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+    .due-tag.normal  { background: #fde8ec; color: #e8919e; }
+    .due-tag.warning { background: #fff3e0; color: #e67e22; font-weight: 600; }
+    .due-tag.overdue { background: #fce4e4; color: #e74c3c; font-weight: 600; }
+
+    /* 展开子任务按钮 */
+    .expand-btn {
+      background: none;
+      border: none;
+      color: #cba0a8;
+      font-size: 15px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      transition: transform 0.2s;
+    }
+    .expand-btn:hover { background: #fde8ec; }
+    .expand-btn.open { transform: rotate(90deg); }
+
+    /* 添加子任务按钮 */
+    .add-child-btn {
+      background: none;
+      border: none;
+      color: #d0b8be;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+    .add-child-btn:hover { color: #e8919e; background: #fde8ec; }
+
+    /* 删除按钮 */
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #d0b8be;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      transition: color 0.2s, background 0.2s;
+      flex-shrink: 0;
+    }
+    .delete-btn:hover { color: #e8919e; background: #fde8ec; }
+
+    /* 日期编辑输入框与移除按钮 */
+    .due-edit-input {
+      font-family: inherit;
+      font-size: 14px;
+      padding: 2px 6px;
+      border: 1.5px dashed #e8919e;
+      border-radius: 4px;
+      background: #fef8f9;
+      color: #7a5c61;
+      outline: none;
+      width: 135px;
+    }
+    .due-edit-input:focus { border-color: #d4788b; }
+    .due-remove-btn {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 16px;
+      color: #c9b0b6;
+      cursor: pointer;
+      font-weight: bold;
+      transition: color 0.2s;
+      vertical-align: middle;
+    }
+    .due-remove-btn:hover { color: #e8919e; }
+
+    /* 任务类型自动加粗（工作/学习类任务） */
+    .task-text.bold-task { font-weight: 700; }
+
+    /* 杂念箱筛选按钮猫爪装饰 */
+    .filter-tab[data-filter="brainbox"]::before,
+    .filter-tab[data-filter="brainbox"]::after {
+      content: "🐾";
+      font-size: 10px;
+      display: inline-block;
+      animation: paw-walk 2s ease-in-out infinite alternate;
+    }
+    .filter-tab[data-filter="brainbox"]::after {
+      animation-delay: 1s;
+    }
+    @keyframes paw-walk {
+      0% { transform: translateY(0) scale(1); }
+      100% { transform: translateY(-3px) scale(1.15); }
+    }
+
+    /* 子任务容器 */
+    .children-list {
+      list-style: none;
+      margin-left: 24px;
+    }
+
+    /* 子任务样式（略浅） */
+    .children-list .task-item { padding: 8px 0; }
+    .children-list .task-text { font-size: 15px; }
+    .children-list .drag-handle { color: #f0d8de; }
+
+    /* 子任务输入框 */
+    .child-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 24px;
+      padding: 6px 0 10px;
+    }
+    .child-input-row input {
+      flex: 1;
+      padding: 6px 10px;
+      border: 2px solid #f0d0d6;
+      border-radius: 6px;
+      font-size: 15px;
+      outline: none;
+    }
+    .child-input-row input:focus { border-color: #e8919e; }
+    .child-input-row button {
+      padding: 6px 14px;
+      background: #e8919e;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .empty-tip {
+      text-align: center;
+      color: #d0b8be;
+      font-size: 16px;
+      padding: 24px 0;
+    }
+
+    /* ===== 区域标题 ===== */
+    .section-header {
+      font-size: 13px;
+      color: #dba0a8;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 6px 0 4px;
+      margin-top: 4px;
+    }
+    .section-header:first-child { margin-top: 0; }
+
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header-row">
+    <img class="cat-avatar" src="cat_1.jpeg" alt="猫咪" />
+    <h1>飞飞的日程</h1>
+    <img class="cat-avatar" src="cat_2.jpg" alt="猫咪" />
+  </div>
+
+  <!-- ===== 日历 ===== -->
+  <div class="calendar">
+    <div class="cal-header">
+      <button class="cal-nav" id="calPrev">&lt;</button>
+      <span class="cal-title" id="calTitle"></span>
+      <button class="cal-nav" id="calNext">&gt;</button>
+    </div>
+    <div class="cal-weekdays">
+      <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+
+  <!-- ===== 筛选 ===== -->
+  <div class="filter-row">
+    <div class="filter-tabs">
+      <button class="filter-tab active" data-filter="all">全部</button>
+      <button class="filter-tab" data-filter="active">进行中</button>
+      <button class="filter-tab" data-filter="done">已完成</button>
+      <button class="filter-tab" data-filter="brainbox">杂念箱</button>
+    </div>
+  </div>
+
+  <!-- ===== 输入区域 ===== -->
+  <div class="input-area">
+    <input type="text" id="taskInput" placeholder="请输入新任务..." />
+    <button id="addBtn">添加</button>
+  </div>
+
+  <!-- ===== 工具栏 ===== -->
+  <div class="toolbar">
+    <span id="taskCount">共 0 项</span>
+    <button id="clearBtn" class="hidden">清空已完成</button>
+  </div>
+
+  <!-- ===== 任务列表 ===== -->
+  <ul id="taskList"></ul>
+</div>
+
+<script>
+  /* ================================================================
+     数据与工具函数
+     ================================================================ */
+
+  const taskInput    = document.getElementById("taskInput");
+  const addBtn       = document.getElementById("addBtn");
+  const taskList     = document.getElementById("taskList");
+  const taskCount    = document.getElementById("taskCount");
+  const clearBtn     = document.getElementById("clearBtn");
+  const filterTabs   = document.querySelectorAll(".filter-tab");
+
+  /* ---- 任务数据 ---- */
+  // 每条任务: { id, text, done, dueDate, children: [{ id, text, done, dueDate, children: [] }] }
+  let tasks = [];
+
+  /* ---- 当前筛选状态 ---- */
+  let currentFilter  = "all";    // "all" | "active" | "done"
+  let calendarFilter = null;     // 日历选中的日期 "YYYY-MM-DD" 或 null
+
+  /* ---- 日历状态 ---- */
+  let calYear, calMonth;  // 当前显示的月份
+
+  /* ---- ID 生成 ---- */
+  function createId() { return Date.now() + Math.random(); }
+
+  /* ---- localStorage ---- */
+  function saveToStorage() { localStorage.setItem("myTodoTasks_v2", JSON.stringify(tasks)); }
+  function loadFromStorage() {
+    const saved = localStorage.getItem("myTodoTasks_v2");
+    if (saved) { tasks = JSON.parse(saved); sortTasks(); }
+  }
+
+  /* ---- 排序：未完成在上，已完成在下 ---- */
+  function sortTasks() {
+    tasks.sort(function (a, b) {
+      if (a.done === b.done) return 0;
+      return a.done ? 1 : -1;
+    });
+  }
+
+  /* ---- 获取今天的日期字符串 ---- */
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" +
+      String(d.getMonth() + 1).padStart(2, "0") + "-" +
+      String(d.getDate()).padStart(2, "0");
+  }
+
+  /* ---- 判断截止日期状态 ---- */
+  function getDueStatus(dueDate) {
+    if (!dueDate) return null;
+    const today = todayStr();
+    if (dueDate < today) return "overdue";          // 过期 → 红色
+    if (dueDate === today) return "warning";        // 今天 → 橙色
+    // 未来 3 天内 → 橙色
+    const d = new Date(dueDate);
+    const t = new Date(today);
+    if ((d - t) / 86400000 <= 3) return "warning";
+    return "normal";                                 // 正常 → 蓝色
+  }
+
+  /* ---- 判断任务是否属于工作/学习类 ---- */
+  function isWorkOrStudy(text) {
+    const workKeywords = [
+      "工作", "上班", "会议", "报告", "项目", "方案", "汇报", "总结",
+      "学习", "课程", "考试", "作业", "读书", "阅读", "练习", "培训",
+      "研究", "开发", "编程", "部署", "调试", "文档", "翻译", "整理",
+      "分析", "计划", "复盘", "考核", "面试", "简历", "知识", "提升",
+      "设计", "写", "改", "做", "准备", "提交", "审核", "跟进",
+      "沟通", "协调", "对接", "合同", "预算", "数据", "代码", "测试",
+      "上线", "发布", "优化", "重构", "调研", "竞品", "原型", "需求"
+    ];
+    const lowerText = text.toLowerCase();
+    for (var i = 0; i < workKeywords.length; i++) {
+      if (text.indexOf(workKeywords[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  /* ---- 递归查找任务 ---- */
+  function findTaskById(arr, id) {
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].id === id) return arr[i];
+      if (arr[i].children && arr[i].children.length) {
+        var found = findTaskById(arr[i].children, id);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  /* ---- 收集所有任务（含子任务）的截止日期 ---- */
+  function collectDueDates(taskList) {
+    const dates = new Set();
+    function collect(arr) {
+      for (const t of arr) {
+        if (t.dueDate) dates.add(t.dueDate);
+        if (t.children && t.children.length) collect(t.children);
+      }
+    }
+    collect(taskList);
+    return dates;
+  }
+
+
+  /* ================================================================
+     日历渲染
+     ================================================================ */
+
+  function renderCalendar() {
+    const calGrid  = document.getElementById("calGrid");
+    const calTitle = document.getElementById("calTitle");
+
+    calTitle.textContent = calYear + " 年 " + (calMonth + 1) + " 月";
+
+    // 当月第一天是周几（周一=0, 周日=6）
+    const firstDay = new Date(calYear, calMonth, 1).getDay();
+    const firstDayAdj = firstDay === 0 ? 6 : firstDay - 1;
+
+    // 当月总天数
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+    // 上月总天数（用于填充前面空白格）
+    const prevMonthDays = new Date(calYear, calMonth, 0).getDate();
+
+    const today = todayStr();
+    const dueDates = collectDueDates(tasks);
+
+    calGrid.innerHTML = "";
+
+    // 总共 42 格（6 行 × 7 列）
+    for (let i = 0; i < 42; i++) {
+      const cell = document.createElement("div");
+      cell.className = "cal-cell";
+
+      let dateStr;
+      let dayNum;
+      let isOtherMonth = false;
+
+      if (i < firstDayAdj) {
+        // 上月日期
+        dayNum = prevMonthDays - firstDayAdj + i + 1;
+        dateStr = (calMonth === 0 ? (calYear - 1) : calYear) + "-" +
+          String(calMonth === 0 ? 12 : calMonth).padStart(2, "0") + "-" +
+          String(dayNum).padStart(2, "0");
+        isOtherMonth = true;
+      } else if (i >= firstDayAdj + daysInMonth) {
+        // 下月日期
+        dayNum = i - firstDayAdj - daysInMonth + 1;
+        dateStr = (calMonth === 11 ? (calYear + 1) : calYear) + "-" +
+          String(calMonth === 11 ? 1 : calMonth + 2).padStart(2, "0") + "-" +
+          String(dayNum).padStart(2, "0");
+        isOtherMonth = true;
+      } else {
+        // 当月日期
+        dayNum = i - firstDayAdj + 1;
+        dateStr = calYear + "-" +
+          String(calMonth + 1).padStart(2, "0") + "-" +
+          String(dayNum).padStart(2, "0");
+      }
+
+      cell.textContent = dayNum;
+
+      if (isOtherMonth) {
+        cell.classList.add("other-month");
+      } else {
+        // 可点击
+        cell.addEventListener("click", function () {
+          if (calendarFilter === dateStr) {
+            calendarFilter = null;
+          } else {
+            calendarFilter = dateStr;
+          }
+          renderCalendar();
+          render();
+        });
+
+        // 拖拽任务到日期上
+        cell.addEventListener("dragover", function (e) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          cell.classList.add("drag-target");
+        });
+        cell.addEventListener("dragenter", function (e) {
+          e.preventDefault();
+          cell.classList.add("drag-target");
+        });
+        cell.addEventListener("dragleave", function (e) {
+          if (!cell.contains(e.relatedTarget)) {
+            cell.classList.remove("drag-target");
+          }
+        });
+        cell.addEventListener("drop", function (e) {
+          e.preventDefault();
+          cell.classList.remove("drag-target");
+          var taskId = Number(e.dataTransfer.getData("text/plain"));
+          if (!taskId) return;
+          var task = findTaskById(tasks, taskId);
+          if (!task) return;
+          task.dueDate = dateStr;
+          saveToStorage();
+          renderCalendar();
+          render();
+        });
+
+        // 今天高亮
+        if (dateStr === today) {
+          cell.classList.add("today");
+        }
+
+        // 选中状态
+        if (dateStr === calendarFilter) {
+          cell.classList.add("selected");
+        }
+
+        // 有任务到期 → 小圆点
+        if (dueDates.has(dateStr)) {
+          const dot = document.createElement("div");
+          dot.className = "cal-dot";
+          cell.appendChild(dot);
+        }
+      }
+
+      calGrid.appendChild(cell);
+    }
+  }
+
+  // 点击月份标题 → 回到今天并选中今天
+  document.getElementById("calTitle").addEventListener("click", function () {
+    const now = new Date();
+    calYear = now.getFullYear();
+    calMonth = now.getMonth();
+    calendarFilter = todayStr();
+    renderCalendar();
+    render();
+  });
+
+  document.getElementById("calPrev").addEventListener("click", function () {
+    if (calMonth === 0) { calMonth = 11; calYear--; }
+    else { calMonth--; }
+    renderCalendar();
+  });
+
+  document.getElementById("calNext").addEventListener("click", function () {
+    if (calMonth === 11) { calMonth = 0; calYear++; }
+    else { calMonth++; }
+    renderCalendar();
+  });
+
+
+  /* ================================================================
+     筛选逻辑
+     ================================================================ */
+
+  /* ---- 判断单条任务是否应该显示 ---- */
+  function taskMatchesFilter(task) {
+    // 杂念箱：仅显示无截止日期的任务
+    if (currentFilter === "brainbox") {
+      return !task.done && !task.dueDate;
+    }
+
+    // 状态筛选
+    if (currentFilter === "active" && task.done) return false;
+    if (currentFilter === "done" && !task.done) return false;
+
+    // 日历筛选（任务或其子任务有匹配的截止日期）
+    if (calendarFilter) {
+      const matchSelf = task.dueDate === calendarFilter;
+      const matchChild = task.children && task.children.some(function (c) {
+        return c.dueDate === calendarFilter;
+      });
+      if (!matchSelf && !matchChild) return false;
+    }
+
+    return true;
+  }
+
+  /* ---- 过滤顶层任务 ---- */
+  function getFilteredTasks() {
+    return tasks.filter(taskMatchesFilter);
+  }
+
+
+  /* ================================================================
+     渲染任务列表
+     ================================================================ */
+
+  function updateToolbar() {
+    // 统计全部任务（含子任务）的完成情况
+    let total = 0, doneCount = 0;
+    function count(arr) {
+      for (const t of arr) {
+        total++;
+        if (t.done) doneCount++;
+        if (t.children && t.children.length) count(t.children);
+      }
+    }
+    count(tasks);
+
+    taskCount.textContent = "已完成 " + doneCount + " / 共 " + total + " 项";
+    if (doneCount > 0) { clearBtn.classList.remove("hidden"); }
+    else { clearBtn.classList.add("hidden"); }
+  }
+
+  /* ---- 渲染单条任务（递归） ---- */
+  function renderTask(task, container, isChild, parentTask) {
+    const li = document.createElement("li");
+    li.className = "task-item";
+    if (task.done) li.classList.add("completed");
+    li.draggable = !isChild;  // 只有顶层任务可拖拽
+    li.dataset.id = task.id;
+
+    /* 拖拽事件 */
+    if (!isChild) {
+      li.addEventListener("dragstart", function (e) {
+        li.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(task.id));
+      });
+      li.addEventListener("dragend", function () {
+        li.classList.remove("dragging");
+        // 清除所有 drag-over
+        document.querySelectorAll(".task-item.drag-over").forEach(function (el) {
+          el.classList.remove("drag-over");
+        });
+      });
+      li.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        li.classList.add("drag-over");
+      });
+      li.addEventListener("dragleave", function () {
+        li.classList.remove("drag-over");
+      });
+      li.addEventListener("drop", function (e) {
+        e.preventDefault();
+        li.classList.remove("drag-over");
+        const fromId = Number(e.dataTransfer.getData("text/plain"));
+        const toId   = task.id;
+        if (fromId === toId) return;
+
+        const fromIdx = tasks.findIndex(function (t) { return t.id === fromId; });
+        const toIdx   = tasks.findIndex(function (t) { return t.id === toId; });
+        if (fromIdx === -1 || toIdx === -1) return;
+
+        // 移动数组元素
+        const [moved] = tasks.splice(fromIdx, 1);
+        tasks.splice(toIdx, 0, moved);
+
+        saveToStorage();
+        render();
+      });
+    }
+
+    // 拖拽手柄
+    const handle = document.createElement("span");
+    handle.className = "drag-handle";
+    handle.textContent = "⋮⋮";
+
+    // 复选框
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = task.done;
+    checkbox.addEventListener("change", function () {
+      task.done = !task.done;
+      sortTasks();
+      saveToStorage();
+      render();
+    });
+
+    // 任务主体
+    const body = document.createElement("div");
+    body.className = "task-body";
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "task-text";
+    if (isWorkOrStudy(task.text)) {
+      textSpan.classList.add("bold-task");
+    }
+    textSpan.textContent = task.text;
+
+    body.appendChild(textSpan);
+
+    // 截止日期标签（点击可修改日期）
+    if (task.dueDate) {
+      const status = getDueStatus(task.dueDate);
+      const tag = document.createElement("span");
+      tag.className = "due-tag " + status;
+      tag.textContent = task.dueDate;
+      tag.title = "点击修改截止日期";
+      tag.style.cursor = "pointer";
+
+      tag.addEventListener("click", function () {
+        // 弹出日期选择框
+        const input = document.createElement("input");
+        input.type = "date";
+        input.value = task.dueDate;
+        input.className = "due-edit-input";
+        input.addEventListener("change", function () {
+          task.dueDate = input.value || null;
+          saveToStorage();
+          render();
+        });
+        input.addEventListener("blur", function () {
+          // 失焦时如果值不变就不更新，如果变了就走 change 已处理
+        });
+
+        // 移除按钮（将任务移入杂念箱）
+        const removeBtn = document.createElement("span");
+        removeBtn.className = "due-remove-btn";
+        removeBtn.textContent = "×";
+        removeBtn.title = "移除日期（移入杂念箱）";
+        removeBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          task.dueDate = null;
+          saveToStorage();
+          render();
+        });
+
+        // 替换标签
+        tag.replaceWith(input);
+        input.after(removeBtn);
+        input.focus();
+      });
+
+      body.appendChild(tag);
+    }
+
+    // 展开/折叠子任务按钮
+    const hasChildren = task.children && task.children.length > 0;
+    const expandBtn = document.createElement("button");
+    expandBtn.className = "expand-btn";
+    expandBtn.textContent = "▶";
+    expandBtn.title = "展开子任务";
+    if (hasChildren) { expandBtn.classList.add("open"); }
+    expandBtn.style.visibility = hasChildren ? "visible" : "hidden";
+
+    // 添加子任务按钮
+    const addChildBtn = document.createElement("button");
+    addChildBtn.className = "add-child-btn";
+    addChildBtn.textContent = "+";
+    addChildBtn.title = "添加子步骤";
+
+    // 删除按钮
+    const delBtn = document.createElement("button");
+    delBtn.className = "delete-btn";
+    delBtn.textContent = "×";
+
+    delBtn.addEventListener("click", function () {
+      if (confirm("确定要删除「" + task.text + "」吗？")) {
+        if (isChild && parentTask) {
+          parentTask.children = parentTask.children.filter(function (c) {
+            return c.id !== task.id;
+          });
+        } else {
+          tasks = tasks.filter(function (t) { return t.id !== task.id; });
+        }
+        saveToStorage();
+        render();
+        taskInput.focus();
+      }
+    });
+
+    li.appendChild(handle);
+    li.appendChild(checkbox);
+    li.appendChild(body);
+    li.appendChild(expandBtn);
+    li.appendChild(addChildBtn);
+    li.appendChild(delBtn);
+    container.appendChild(li);
+
+    // 子任务列表
+    if (hasChildren) {
+      const childUl = document.createElement("ul");
+      childUl.className = "children-list";
+      childUl.dataset.parentId = task.id;
+      container.appendChild(childUl);
+
+      for (const child of task.children) {
+        renderTask(child, childUl, true, task);
+      }
+    }
+
+    // 展开/折叠逻辑
+    expandBtn.addEventListener("click", function () {
+      const childUl = container.querySelector(
+        '.children-list[data-parent-id="' + task.id + '"]'
+      );
+      if (childUl) {
+        const hidden = childUl.style.display === "none";
+        childUl.style.display = hidden ? "" : "none";
+        if (hidden) { expandBtn.classList.add("open"); }
+        else { expandBtn.classList.remove("open"); }
+      }
+    });
+
+    // 添加子任务：在下方显示临时输入框
+    addChildBtn.addEventListener("click", function () {
+      // 如果已有临时输入框则先移除
+      const existing = container.querySelector(
+        '.child-input-row[data-parent-id="' + task.id + '"]'
+      );
+      if (existing) { existing.remove(); return; }
+
+      const row = document.createElement("div");
+      row.className = "child-input-row";
+      row.dataset.parentId = task.id;
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.placeholder = "子步骤内容...";
+
+      const confirmBtn = document.createElement("button");
+      confirmBtn.textContent = "确定";
+
+      confirmBtn.addEventListener("click", function () {
+        const val = input.value.trim();
+        if (!val) return;
+        if (!task.children) task.children = [];
+        task.children.push({
+          id: createId(),
+          text: val,
+          done: false,
+          dueDate: null,
+          children: []
+        });
+        saveToStorage();
+        render();
+      });
+
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") confirmBtn.click();
+      });
+
+      row.appendChild(input);
+      row.appendChild(confirmBtn);
+
+      // 插入到当前 li 之后
+      li.after(row);
+      input.focus();
+    });
+  }
+
+  function render() {
+    taskList.innerHTML = "";
+
+    const filtered = getFilteredTasks();
+
+    if (filtered.length === 0) {
+      var tip;
+      if (currentFilter === "brainbox") {
+        tip = "暂无杂念，点击日期旁的 × 可添加";
+      } else if (calendarFilter) {
+        tip = "该日期暂无任务";
+      } else {
+        tip = "暂无任务，添加一个吧";
+      }
+      taskList.innerHTML = '<div class="empty-tip">' + tip + '</div>';
+      updateToolbar();
+      renderCalendar();
+      return;
+    }
+
+    // 按完成状态排序：未完成在上，已完成在下
+    const sorted = filtered.slice().sort(function (a, b) {
+      if (a.done === b.done) return 0;
+      return a.done ? 1 : -1;
+    });
+
+    for (var i = 0; i < sorted.length; i++) {
+      renderTask(sorted[i], taskList, false, null);
+    }
+
+    updateToolbar();
+    renderCalendar();
+  }
+
+
+  /* ================================================================
+     添加任务
+     ================================================================ */
+
+  function addTask() {
+    const text = taskInput.value.trim();
+    if (text === "") return;
+
+    // 使用日历选中的日期作为截止日期（如果有）
+    const dueDate = calendarFilter || null;
+
+    tasks.push({
+      id: createId(),
+      text: text,
+      done: false,
+      dueDate: dueDate,
+      children: []
+    });
+
+    saveToStorage();
+    taskInput.value = "";
+    taskInput.focus();
+    render();
+  }
+
+  addBtn.addEventListener("click", addTask);
+  taskInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") addTask();
+  });
+
+  /* ================================================================
+     清空已完成
+     ================================================================ */
+
+  function clearCompleted() {
+    let doneCount = 0;
+    function countDone(arr) {
+      for (const t of arr) {
+        if (t.done) doneCount++;
+        if (t.children && t.children.length) countDone(t.children);
+      }
+    }
+    countDone(tasks);
+
+    if (doneCount === 0) return;
+    if (!confirm("确定要清空 " + doneCount + " 项已完成任务吗？")) return;
+
+    // 递归清除已完成
+    function removeDone(arr) {
+      return arr.filter(function (t) {
+        if (t.children && t.children.length) {
+          t.children = removeDone(t.children);
+        }
+        return !t.done;
+      });
+    }
+    tasks = removeDone(tasks);
+    saveToStorage();
+    render();
+  }
+
+  clearBtn.addEventListener("click", clearCompleted);
+
+
+  /* ================================================================
+     筛选
+     ================================================================ */
+
+  filterTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      filterTabs.forEach(function (t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      currentFilter = tab.dataset.filter;
+
+      // 切换杂念箱时不显示日历筛选日期
+      if (currentFilter === "brainbox") {
+        calendarFilter = null;
+      }
+
+      render();
+    });
+  });
+
+
+  /* ================================================================
+     首次启动
+     ================================================================ */
+
+  const now = new Date();
+  calYear  = now.getFullYear();
+  calMonth = now.getMonth();
+  calendarFilter = todayStr();  // 默认选中今天
+
+  loadFromStorage();
+  render();
+</script>
+
+</body>
+</html>
